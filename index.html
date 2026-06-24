@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZI简历 - 现代主义极简空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400&family=Inter:wght@200;400;600;700&family=Noto+Sans+SC:wght@100;300;500;700;900&display=swap');
+
+        /* 全面尊崇 Apple 官网硬件质感：大面积冷灰底色，绝对不用纯黑纯白 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", 'Inter', 'Noto Sans SC', sans-serif;
+            background-color: #F5F5F7;
+            color: #1D1D1F;
+            -webkit-tap-highlight-color: transparent;
+            letter-spacing: -0.01em;
+        }
+
+        /* 极细轻量化滚动条 */
+        ::-webkit-scrollbar { width: 3px; height: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E5E5E7; border-radius: 2px; }
+
+        /* A4 预览画布：严格遵循克制理念 */
+        .resume-container {
+            width: 794px;
+            min-height: 1123px;
+            background: #FFFFFF;
+            position: relative;
+            box-sizing: border-box;
+            padding: 60px 64px;
+        }
+
+        .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+        
+        /* 输入框无卡片化：仅保留优雅底线，聚焦文字本身 */
+        input, textarea, select {
+            background: transparent !important;
+            border: none !important;
+            border-bottom: 1px solid #E5E5E7 !important;
+            border-radius: 0px !important;
+            transition: all 0.2s ease;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none !important;
+            border-bottom-color: #1D1D1F !important;
+        }
+
+        .auto-date-highlight { color: #1D1D1F; font-weight: 600; font-family: 'Inter', sans-serif; }
+        .four-word-badge { color: #1D1D1F; font-weight: 700; letter-spacing: 0.2px; }
+
+        #canvasViewport {
+            width: 100%;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: start;
+        }
+
+        @media print {
+            body { background: #FFFFFF; margin: 0; padding: 0; }
+            .no-print { display: none !important; }
+            main { grid-template-columns: 1fr !important; padding: 0 !important; gap: 0 !important; max-width: 100% !important; }
+            .resume-container { box-shadow: none; margin: 0; padding: 16mm 18mm; width: 210mm; min-height: 297mm; height: auto; transform: none !important; }
+            #canvasViewport { height: auto !important; overflow: visible !important; }
+            @page { size: A4 portrait; margin: 0; }
+        }
+        
+        /* 画布内部模块：极其内敛的发丝线与强字重对比标题 */
+        .section-title {
+            color: #1D1D1F; 
+            font-size: 13px; 
+            font-weight: 700; 
+            letter-spacing: 1.2px; 
+            text-transform: uppercase;
+            position: relative; 
+            padding-bottom: 5px; 
+            margin-bottom: 14px; 
+            display: flex; 
+            align-items: center;
+        }
+        .section-title::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 1px; background-color: #1D1D1F; opacity: 0.1; }
+        .section-title::before { content: ''; position: absolute; bottom: 0; left: 0; width: 24px; height: 1.5px; background-color: #1D1D1F; z-index: 1; }
+    </style>
+</head>
+<body class="min-h-screen pb-16 xl:pb-0">
+
+    <header class="bg-[#F5F5F7]/80 backdrop-blur-md border-b border-[#E5E5E7] py-4 px-6 sticky top-0 z-40 no-print flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-start">
+            <h1 class="text-xs font-bold tracking-[3px] text-[#1D1D1F] flex items-center gap-2">
+                <span class="w-2.5 h-2.5 bg-[#1D1D1F]"></span> ZI.DESIGN
+            </h1>
+            <div class="flex items-center gap-3">
+                <button onclick="saveCurrentRecord()" class="text-[11px] font-medium text-[#1D1D1F] hover:opacity-60 transition-all cursor-pointer">
+                    💾 归档当前
+                </button>
+                <select id="historySelect" onchange="loadSelectedRecord(this.value)" class="text-[11px] text-[#86868B] bg-transparent cursor-pointer py-0.5">
+                    <option value="">📂 历史资产舱</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-[#E5E5E7]">
+            <label class="text-[11px] font-medium text-[#86868B] hover:text-[#1D1D1F] cursor-pointer transition-all">
+                📥 导入原有 PDF
+                <input type="file" id="pdfImporter" accept=".pdf" onchange="parseIncomingPDF(this)" class="hidden">
+            </label>
+
+            <div id="userAuthGateway" class="flex items-center">
+                <button onclick="openAuthModal()" class="text-[11px] font-medium text-[#1D1D1F] hover:opacity-60 cursor-pointer">
+                    🔑 账户登录
+                </button>
+            </div>
+            
+            <button onclick="exportToPDF()" class="px-5 py-1.5 bg-[#1D1D1F] text-[#F5F5F7] text-[11px] font-medium hover:opacity-90 transition-all cursor-pointer">
+                高保真导出
+            </button>
+        </div>
+    </header>
+
+    <main id="mainGrid" class="max-w-[1800px] mx-auto p-4 lg:p-8 grid grid-cols-1 xl:grid-cols-[420px_360px_1fr] gap-8 items-start">
+        
+        <aside id="editorSidebar" class="no-print overflow-hidden flex flex-col h-auto xl:h-[calc(100vh-120px)] xl:sticky xl:top-[100px] block">
+            <div class="pb-4 border-b border-[#E5E5E7] flex justify-between items-center shrink-0">
+                <h2 class="text-[11px] font-bold tracking-widest text-[#1D1D1F] uppercase">📝 内容编排空间</h2>
+                <button onclick="scrubPrivacyInfo()" class="text-[10px] text-[#86868B] hover:text-[#1D1D1F] transition-all">
+                    🛡️ 隐藏出生信息
+                </button>
+            </div>
+            
+            <div class="pt-6 overflow-y-auto flex-1 space-y-9 pr-2" id="editorContainer">
+                <div class="space-y-6">
+                    <h3 class="text-[11px] font-bold text-[#1D1D1F] tracking-wide">基本资料域</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">姓名</label>
+                            <input type="text" id="inName" oninput="updateBasicState()" class="w-full py-1 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">求职意向</label>
+                            <input type="text" id="inJob" oninput="updateBasicState()" class="w-full py-1 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">联系电话</label>
+                            <input type="text" id="inPhone" oninput="updateBasicState()" class="w-full py-1 text-xs font-mono text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">电子邮箱</label>
+                            <input type="email" id="inEmail" oninput="updateBasicState()" class="w-full py-1 text-xs font-mono text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">出生年月</label>
+                            <input type="text" id="inBirth" oninput="updateBasicState()" class="w-full py-1 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">意向城市 / 状态</label>
+                            <input type="text" id="inStatus" oninput="updateBasicState()" class="w-full py-1 text-xs text-[#1D1D1F]">
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <label class="text-[10px] text-[#86868B] hover:text-[#1D1D1F] cursor-pointer block">
+                            📷 上传头像（可选）
+                            <input type="file" id="inputAvatar" accept="image/*" onchange="handleAvatar(this)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div id="dynamicModulesEditor" class="space-y-9"></div>
+                
+                <div class="pt-4 pb-12">
+                    <button onclick="addModule()" class="w-full py-3 border border-dashed border-[#E5E5E7] text-[#86868B] text-[11px] font-medium hover:border-[#1D1D1F] hover:text-[#1D1D1F] transition-all flex items-center justify-center gap-1 cursor-pointer">
+                        ➕ 新增自定义叙事板块
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <aside id="thinkingPanel" class="no-print overflow-hidden flex flex-col h-auto xl:h-[calc(100vh-120px)] xl:sticky xl:top-[100px] hidden xl:flex">
+            <div class="pb-4 border-b border-[#E5E5E7] flex justify-between items-center shrink-0">
+                <h2 class="text-[11px] font-bold tracking-widest text-[#1D1D1F] uppercase">🧠 矩阵逻辑推理舱</h2>
+                <span id="pdfStatusTag" class="text-[9px] text-[#86868B] font-mono uppercase tracking-widest">READY</span>
+            </div>
+            
+            <div class="pt-6 overflow-y-auto flex-1 space-y-6 pr-1">
+                <div>
+                    <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-2">1. 拟注入的目标简历板块</label>
+                    <select id="aiTargetSelect" class="w-full py-1 text-xs text-[#1D1D1F] cursor-pointer"></select>
+                </div>
+                <div>
+                    <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-2">2. 原始非结构化文本 / 附加诉求</label>
+                    <textarea id="aiInstruction" rows="6" class="w-full py-2 text-xs text-[#1D1D1F] font-mono leading-relaxed bg-transparent" placeholder="在此粘贴紊乱的段落描述..."></textarea>
+                </div>
+                <button onclick="runCoTEngine()" class="w-full py-2 bg-[#1D1D1F] text-[#F5F5F7] text-[11px] font-medium hover:opacity-90 transition-all cursor-pointer">
+                    触发 ZI 深度逻辑润色
+                </button>
+                
+                <div id="terminalBlock" class="hidden pt-2">
+                    <div id="aiConsole" class="w-full text-[10px] font-mono text-[#86868B] leading-normal"></div>
+                </div>
+                
+                <div id="aiOutputBlock" class="hidden space-y-3 pt-2">
+                    <div class="flex justify-between items-center border-b border-[#E5E5E7] pb-1">
+                        <label class="block text-[9px] font-bold text-[#1D1D1F] uppercase tracking-wider">3. 现代化克制润色方案</label>
+                        <button onclick="applyAIPolishedText()" class="text-[10px] font-bold text-[#1D1D1F] hover:opacity-50 cursor-pointer">✅ 写入画布</button>
+                    </div>
+                    <textarea id="aiResultText" rows="6" class="w-full py-2 text-xs text-[#1D1D1F] font-mono leading-relaxed bg-[#FBFBFD] border-none" style="border: none !important;"></textarea>
+                </div>
+            </div>
+        </aside>
+
+        <section id="canvasSection" class="justify-center items-start overflow-x-auto pb-12 hidden xl:flex">
+            <div id="canvasViewport">
+                <div id="resumeCanvas" class="resume-container origin-top">
+                    <div class="flex justify-between items-end border-b border-[#1D1D1F]/10 pb-6 mb-8 avoid-break">
+                        <div class="flex items-center gap-6">
+                            <div id="viewAvatarContainer" class="hidden w-[80px] h-[110px] bg-[#F5F5F7] shrink-0 overflow-hidden">
+                                <img id="viewAvatar" src="" class="w-full h-full object-cover grayscale">
+                            </div>
+                            <div>
+                                <h1 id="outName" class="text-[28px] font-black text-[#1D1D1F] tracking-[2px] mb-2 font-mono"></h1>
+                                <div id="outJobWrapper" class="hidden text-[11px] font-bold text-[#1D1D1F] tracking-widest uppercase bg-[#F5F5F7] inline-block px-2.5 py-0.5">
+                                    意向：<span id="outJob"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-[#86868B] font-light leading-[1.6] text-right">
+                            <div id="outPhoneRow" class="hidden font-medium text-[#1D1D1F]"><span id="outPhone"></span></div>
+                            <div id="outEmailRow" class="hidden mt-0.5"><span id="outEmail"></span></div>
+                            <div id="outBirthRow" class="hidden mt-0.5"><span id="outBirth"></span></div>
+                            <div id="outStatusRow" class="hidden mt-0.5"><span id="outStatus"></span></div>
+                        </div>
+                    </div>
+                    <div id="dynamicModulesPreview"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="authModalLayer" class="fixed inset-0 z-50 bg-[#1D1D1F]/30 backdrop-blur-md hidden flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+        <div class="bg-[#FFFFFF] w-full sm:max-w-[380px] rounded-t-xl sm:rounded-none shadow-xl border-t sm:border border-[#E5E5E7] overflow-hidden flex flex-col max-h-[90vh]">
+            
+            <div class="px-6 py-5 border-b border-[#E5E5E7] flex justify-between items-center shrink-0">
+                <div>
+                    <h3 id="authModalTitle" class="text-xs font-bold text-[#1D1D1F] tracking-widest uppercase">账户接入身份域</h3>
+                </div>
+                <button onclick="closeAuthModal()" class="text-[#86868B] hover:text-[#1D1D1F] transition-all cursor-pointer text-xs">✕</button>
+            </div>
+
+            <div id="authTabsNav" class="px-6 mt-4 grid grid-cols-3 gap-2 shrink-0">
+                <button id="authTab_password" onclick="switchAuthChannel('password')" class="pb-1 text-[11px] font-bold border-b-2 border-[#1D1D1F] text-[#1D1D1F]">常规密码</button>
+                <button id="authTab_sms" onclick="switchAuthChannel('sms')" class="pb-1 text-[11px] font-medium border-b border-transparent text-[#86868B]">手机验证</button>
+                <button id="authTab_email" onclick="switchAuthChannel('email')" class="pb-1 text-[11px] font-medium border-b border-transparent text-[#86868B]">邮箱验证</button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1 space-y-6">
+                <div id="stageOneForms" class="space-y-5">
+                    <div id="formGroup_password" class="space-y-4">
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">账号凭证</label>
+                            <input type="text" id="auth_account" class="w-full py-1.5 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">密钥密码</label>
+                            <input type="password" id="auth_pwd" class="w-full py-1.5 text-xs text-[#1D1D1F]">
+                        </div>
+                    </div>
+
+                    <div id="formGroup_sms" class="space-y-4 hidden">
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">手机号</label>
+                            <input type="tel" id="auth_phone" class="w-full py-1.5 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">动态验证码</label>
+                            <div class="flex gap-4 items-center">
+                                <input type="text" id="auth_smsCode" maxlength="6" class="w-full py-1.5 text-xs font-mono tracking-widest text-[#1D1D1F]">
+                                <button id="btn_sendSms" onclick="sendOtpCode('sms')" class="text-[11px] font-medium text-[#1D1D1F] shrink-0 cursor-pointer">获取</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="formGroup_email" class="space-y-4 hidden">
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">电子邮箱</label>
+                            <input type="email" id="auth_email" class="w-full py-1.5 text-xs text-[#1D1D1F]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">邮箱验证码</label>
+                            <div class="flex gap-4 items-center">
+                                <input type="text" id="auth_emailCode" maxlength="6" class="w-full py-1.5 text-xs font-mono tracking-widest text-[#1D1D1F]">
+                                <button id="btn_sendEmail" onclick="sendOtpCode('email')" class="text-[11px] font-medium text-[#1D1D1F] shrink-0 cursor-pointer">获取</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button id="btn_submitAuth" onclick="processAuthStageOne()" class="w-full py-2 bg-[#1D1D1F] text-[#F5F5F7] text-[11px] font-medium hover:opacity-90 transition-all cursor-pointer">步入空间</button>
+                        <div class="flex justify-between items-center mt-4 text-[10px]">
+                            <button id="btn_toggleMode" onclick="toggleAuthMode()" class="text-[#86868B] hover:text-[#1D1D1F] underline">无账户？触发注册流</button>
+                            <span class="text-[#E5E5E7]">|</span>
+                            <span class="text-[#86868B]">单色保护中</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="stageTwoUsernameSetup" class="space-y-5 hidden">
+                    <p class="text-[11px] font-light text-[#86868B] leading-relaxed">
+                        凭证校验成功。请为账户设置专属用户名。设置完毕后，本地临时匿名档案将自动并轨该账户。
+                    </p>
+                    <div>
+                        <label class="block text-[9px] font-bold text-[#86868B] uppercase tracking-wider mb-1">专属用户名 (2-12位中英文数字)</label>
+                        <input type="text" id="auth_newUsername" maxlength="12" class="w-full py-1.5 text-xs font-bold text-[#1D1D1F]">
+                    </div>
+                    <button onclick="processAuthStageTwo()" class="w-full py-2 bg-[#1D1D1F] text-[#F5F5F7] text-[11px] font-medium hover:opacity-90 transition-all cursor-pointer">
+                        完成并轨并确立所有权
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="xl:hidden fixed bottom-0 left-0 right-0 bg-[#FFFFFF]/90 backdrop-blur-md border-t border-[#E5E5E7] grid grid-cols-3 z-30 h-16 no-print">
+        <button id="tabBtn_editor" onclick="switchMobileTab('editor')" class="flex flex-col items-center justify-center text-[#1D1D1F] font-bold text-[10px] tracking-wider uppercase gap-0.5 bg-[#F5F5F7]">内容编排</button>
+        <button id="tabBtn_thinking" onclick="switchMobileTab('thinking')" class="flex flex-col items-center justify-center text-[#86868B] font-medium text-[10px] tracking-wider uppercase gap-0.5 border-l border-[#E5E5E7]">推理舱</button>
+        <button id="tabBtn_preview" onclick="switchMobileTab('preview')" class="flex flex-col items-center justify-center text-[#86868B] font-medium text-[10px] tracking-wider uppercase gap-0.5 border-l border-[#E5E5E7]">预览效果</button>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let currentUser = null;       
+        let currentUsername = "";    
+        let tempRegisterId = "";     
+        let isRegisterMode = false;
+        let currentAuthChannel = 'password';
+        let smsTimer = null, emailTimer = null;
+
+        // 正文内容文字绝对不用纯黑，初始化保持克制
+        let basicInfo = { name: '', job: '', phone: '', email: '', birth: '', status: '' };
+        let modules = [
+            { id: 'mod_edu', title: '教育背景', content: '' },
+            { id: 'mod_exp', title: '工作经历/项目集', content: '' },
+            { id: 'mod_eval', title: '自我评价/作品链接', content: '' }
+        ];
+        let currentMobileTab = 'editor';
+
+        function generateId() { return 'mod_' + Math.random().toString(36).substr(2, 9); }
+
+        function openAuthModal() {
+            document.getElementById('authModalLayer').classList.remove('hidden');
+            resetAuthModalToStageOne();
+        }
+        function closeAuthModal() { document.getElementById('authModalLayer').classList.add('hidden'); }
+
+        function resetAuthModalToStageOne() {
+            document.getElementById('stageOneForms').classList.remove('hidden');
+            document.getElementById('stageTwoUsernameSetup').classList.add('hidden');
+            document.getElementById('authTabsNav').classList.remove('hidden');
+            isRegisterMode = false;
+            toggleAuthMode();
+        }
+
+        function switchAuthChannel(channel) {
+            currentAuthChannel = channel;
+            ['password', 'sms', 'email'].forEach(ch => {
+                const form = document.getElementById('formGroup_' + ch);
+                const tab = document.getElementById('authTab_' + ch);
+                if(ch === channel) {
+                    form.classList.remove('hidden');
+                    tab.className = "pb-1 text-[11px] font-bold border-b-2 border-[#1D1D1F] text-[#1D1D1F]";
+                } else {
+                    form.classList.add('hidden');
+                    tab.className = "pb-1 text-[11px] font-medium border-b border-transparent text-[#86868B]";
+                }
+            });
+        }
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            const title = document.getElementById('authModalTitle');
+            const submitBtn = document.getElementById('btn_submitAuth');
+            const toggleBtn = document.getElementById('btn_toggleMode');
+            
+            if(isRegisterMode) {
+                title.innerText = "开通 ZI 简历专用账户";
+                submitBtn.innerText = "下一步：设置专属用户名";
+                toggleBtn.innerText = "已有账号？去登录";
+            } else {
+                title.innerText = "账户接入身份域";
+                submitBtn.innerText = "步入空间";
+                toggleBtn.innerText = "无账户？触发注册流";
+            }
+        }
+
+        function sendOtpCode(type) {
+            const btn = type === 'sms' ? document.getElementById('btn_sendSms') : document.getElementById('btn_sendEmail');
+            btn.disabled = true;
+            let counter = 60; btn.innerText = `${counter}s`;
+            const timer = setInterval(() => {
+                counter--;
+                if(counter <= 0) { clearInterval(timer); btn.disabled = false; btn.innerText = "获取"; }
+                else { btn.innerText = `${counter}s`; }
+            }, 1000);
+            if(type === 'sms') smsTimer = timer; else emailTimer = timer;
+            alert(`[ZI验证网关] 验证码已发送：123456`);
+        }
+
+        function processAuthStageOne() {
+            let accountId = "";
+            if(currentAuthChannel === 'password') {
+                accountId = document.getElementById('auth_account').value.trim();
+                if(!accountId || !document.getElementById('auth_pwd').value) { alert("请完整填写账号与密码"); return; }
+            } else if(currentAuthChannel === 'sms') {
+                accountId = document.getElementById('auth_phone').value.trim();
+                if(!accountId || document.getElementById('auth_smsCode').value.trim() !== '123456') { alert("验证码错误"); return; }
+            } else {
+                accountId = document.getElementById('auth_email').value.trim();
+                if(!accountId || document.getElementById('auth_emailCode').value.trim() !== '123456') { alert("验证码错误"); return; }
+            }
+
+            if(isRegisterMode) {
+                let usersDb = JSON.parse(localStorage.getItem('zi_users_db')) || [];
+                if(usersDb.some(u => u.id === accountId)) { alert("该凭证已被注册"); return; }
+                
+                tempRegisterId = accountId;
+                document.getElementById('stageOneForms').classList.add('hidden');
+                document.getElementById('authTabsNav').classList.add('hidden');
+                document.getElementById('authModalTitle').innerText = "🔑 设定独占用户名";
+                document.getElementById('stageTwoUsernameSetup').classList.remove('hidden');
+            } else {
+                let usersDb = JSON.parse(localStorage.getItem('zi_users_db')) || [];
+                let existingUser = usersDb.find(u => u.id === accountId);
+                if(!existingUser) {
+                    existingUser = { id: accountId, username: "ZI_" + accountId.slice(-4) };
+                    usersDb.push(existingUser);
+                    localStorage.setItem('zi_users_db', JSON.stringify(usersDb));
+                }
+                executeLoginSuccess(existingUser.id, existingUser.username, false);
+            }
+        }
+
+        function processAuthStageTwo() {
+            const chosenName = document.getElementById('auth_newUsername').value.trim();
+            if(!/^[\u4e00-\u9fa5a-zA-Z0-9]{2,12}$/.test(chosenName)) { alert("请输入2-12位中英文数字，不含特殊符号"); return; }
+
+            let usersDb = JSON.parse(localStorage.getItem('zi_users_db')) || [];
+            if(usersDb.some(u => u.username === chosenName)) { alert("该用户名已被占用"); return; }
+
+            usersDb.push({ id: tempRegisterId, username: chosenName });
+            localStorage.setItem('zi_users_db', JSON.stringify(usersDb));
+
+            executeLoginSuccess(tempRegisterId, chosenName, true);
+        }
+
+        function executeLoginSuccess(uid, username, wasJustRegistered) {
+            currentUser = uid;
+            currentUsername = username;
+
+            if(wasJustRegistered) {
+                let records = JSON.parse(localStorage.getItem('zi_resume_records')) || [];
+                let mergedCount = 0;
+                records.forEach(rec => {
+                    if(!rec.userScope || rec.userScope === 'anonymous') {
+                        rec.userScope = currentUser;
+                        mergedCount++;
+                    }
+                });
+                if(mergedCount > 0) {
+                    localStorage.setItem('zi_resume_records', JSON.stringify(records));
+                    alert(`资产无损并轨：已自动将本地 ${mergedCount} 份匿名简历绑定至账户。`);
+                }
+            }
+
+            document.getElementById('userAuthGateway').innerHTML = `
+                <div class="flex items-center gap-3 text-[11px]">
+                    <span class="font-bold text-[#1D1D1F] max-w-[90px] truncate">${currentUsername}</span>
+                    <button onclick="logoutUser()" class="text-[#86868B] hover:text-[#1D1D1F] transition-all cursor-pointer">登出</button>
+                </div>
+            `;
+            
+            closeAuthModal();
+            initHistoryStorage();
+        }
+
+        function logoutUser() {
+            if(confirm("确定退出当前账户吗？退出后将执行画布清洗防御。")) {
+                currentUser = null;
+                currentUsername = "";
+                document.getElementById('userAuthGateway').innerHTML = `
+                    <button onclick="openAuthModal()" class="text-[11px] font-medium text-[#1D1D1F] hover:opacity-60 cursor-pointer">
+                        🔑 账户登录
+                    </button>
+                `;
+                clearCanvasToDefault();
+                initHistoryStorage();
+            }
+        }
+
+        function clearCanvasToDefault() {
+            basicInfo = { name: '', job: '', phone: '', email: '', birth: '', status: '' };
+            modules = [
+                { id: 'mod_edu', title: '教育背景', content: '' },
+                { id: 'mod_exp', title: '工作经历/项目集', content: '' },
+                { id: 'mod_eval', title: '自我评价/作品链接', content: '' }
+            ];
+            syncDOMFromState();
+        }
+
+        function initHistoryStorage() {
+            let records = JSON.parse(localStorage.getItem('zi_resume_records')) || [];
+            const select = document.getElementById('historySelect'); if(!select) return;
+            select.innerHTML = '<option value="">📂 历史资产舱</option>';
+            const activeScope = currentUser ? currentUser : 'anonymous';
+            const filtered = records.filter(r => (r.userScope || 'anonymous') === activeScope);
+            filtered.forEach(rec => {
+                const opt = document.createElement('option'); opt.value = rec.timestamp; opt.innerText = `${rec.name}`; select.appendChild(opt);
+            });
+        }
+
+        function saveCurrentRecord() {
+            let recordName = prompt("请输入此简历版本标识：", basicInfo.name ? `ZI_${basicInfo.name}_版` : "极简高质排版案");
+            if (!recordName) return;
+            let records = JSON.parse(localStorage.getItem('zi_resume_records')) || [];
+            records.unshift({ 
+                timestamp: Date.now(), 
+                userScope: currentUser ? currentUser : 'anonymous', 
+                name: recordName, 
+                basicInfo: { ...basicInfo }, 
+                modules: JSON.parse(JSON.stringify(modules)) 
+            });
+            localStorage.setItem('zi_resume_records', JSON.stringify(records)); 
+            initHistoryStorage();
+        }
+
+        function loadSelectedRecord(timestamp) {
+            if (!timestamp) return;
+            let records = JSON.parse(localStorage.getItem('zi_resume_records')) || [];
+            let found = records.find(r => r.timestamp == timestamp);
+            if (found) { basicInfo = { ...found.basicInfo }; modules = JSON.parse(JSON.stringify(found.modules)); syncDOMFromState(); }
+        }
+
+        function adjustMobileCanvasScale() {
+            if (window.innerWidth >= 1280) {
+                const canvas = document.getElementById('resumeCanvas');
+                const viewport = document.getElementById('canvasViewport');
+                if(canvas) canvas.style.transform = 'none';
+                if(viewport) viewport.style.height = 'auto';
+                return;
+            }
+            const viewport = document.getElementById('canvasViewport');
+            const canvas = document.getElementById('resumeCanvas');
+            if (!viewport || !canvas) return;
+            const padding = 16; const availableWidth = viewport.clientWidth - padding;
+            const targetWidth = 794; const scale = availableWidth / targetWidth;
+            if (scale < 1) { canvas.style.transform = `scale(${scale})`; viewport.style.height = (1123 * scale) + 'px'; } 
+            else { canvas.style.transform = 'none'; viewport.style.height = 'auto'; }
+        }
+
+        function switchMobileTab(tab) {
+            currentMobileTab = tab;
+            const editor = document.getElementById('editorSidebar'); const thinking = document.getElementById('thinkingPanel'); const preview = document.getElementById('canvasSection');
+            editor.classList.add('hidden'); editor.classList.remove('block'); thinking.classList.add('hidden'); thinking.classList.remove('flex'); preview.classList.add('hidden'); preview.classList.remove('flex');
+            if (tab === 'editor') { editor.classList.remove('hidden'); editor.classList.add('block'); }
+            else if (tab === 'thinking') { thinking.classList.remove('hidden'); thinking.classList.add('flex'); }
+            else if (tab === 'preview') { preview.classList.remove('hidden'); preview.classList.remove('flex'); setTimeout(adjustMobileCanvasScale, 30); }
+            ['editor', 'thinking', 'preview'].forEach(t => {
+                const btn = document.getElementById('tabBtn_' + t);
+                if(t === tab) { btn.className = "flex flex-col items-center justify-center text-[#1D1D1F] font-bold text-[10px] tracking-wider uppercase gap-0.5 bg-[#F5F5F7]"; }
+                else { btn.className = "flex flex-col items-center justify-center text-[#86868B] font-medium text-[10px] tracking-wider uppercase gap-0.5 border-l border-[#E5E5E7]"; }
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1280) {
+                document.getElementById('editorSidebar').className = "overflow-hidden flex flex-col h-[calc(100vh-120px)] xl:sticky xl:top-[100px] block";
+                document.getElementById('thinkingPanel').className = "overflow-hidden flex flex-col h-[calc(100vh-120px)] xl:sticky xl:top-[100px] flex";
+                document.getElementById('canvasSection').className = "justify-center items-start overflow-x-auto pb-12 flex";
+            } else { switchMobileTab(currentMobileTab); }
+            adjustMobileCanvasScale();
+        });
+
+        async function parseIncomingPDF(input) {
+            const file = input.files[0]; if (!file) return;
+            const tag = document.getElementById('pdfStatusTag'); const aiInstruction = document.getElementById('aiInstruction');
+            tag.innerText = "LOADING..."; 
+            try {
+                const arrayBuffer = await file.arrayBuffer(); const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let extractedText = "";
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i); const tokenizedText = await page.getTextContent();
+                    extractedText += tokenizedText.items.map(item => item.str).join(" ") + "\n";
+                }
+                const phoneMatch = extractedText.match(/1[3-9]\d{9}/); if (phoneMatch) { basicInfo.phone = phoneMatch[0]; document.getElementById('inPhone').value = basicInfo.phone; }
+                const emailMatch = extractedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/); if (emailMatch) { basicInfo.email = emailMatch[0]; document.getElementById('inEmail').value = basicInfo.email; }
+                updateBasicPreview(); aiInstruction.value = `[PARSED DATA]:\n${extractedText}`;
+                tag.innerText = "SUCCESS"; 
+                if(window.innerWidth < 1280) { switchMobileTab('thinking'); }
+            } catch (err) { alert("PDF解析失败"); } finally { input.value = ""; }
+        }
+
+        function scrubPrivacyInfo() { basicInfo.birth = ''; document.getElementById('inBirth').value = ''; updateBasicPreview(); }
+        function updateBasicState() { basicInfo.name = document.getElementById('inName').value.trim(); basicInfo.job = document.getElementById('inJob').value.trim(); basicInfo.phone = document.getElementById('inPhone').value.trim(); basicInfo.email = document.getElementById('inEmail').value.trim(); basicInfo.birth = document.getElementById('inBirth').value.trim(); basicInfo.status = document.getElementById('inStatus').value.trim(); updateBasicPreview(); }
+        function updateBasicPreview() {
+            ['Name', 'Job', 'Phone', 'Email', 'Birth', 'Status'].forEach(f => {
+                const val = basicInfo[f.toLowerCase()]; const el = document.getElementById('out' + f); if(el) el.innerText = val || '';
+                const rowEl = document.getElementById('out' + f + 'Row') || document.getElementById('out' + f + 'Wrapper'); if(rowEl) { if(val) rowEl.classList.remove('hidden'); else rowEl.classList.add('hidden'); }
+            });
+        }
+
+        function syncDOMFromState() {
+            ['Name','Job','Phone','Email','Birth','Status'].forEach(f => document.getElementById('in' + f).value = basicInfo[f.toLowerCase()] || '');
+            updateBasicPreview(); renderEditor(); renderPreview(); updateAITargetDropdown();
+        }
+
+        // 编辑器通栏化无边框，采用 1.5 倍大间距（space-y-6）
+        function renderEditor() {
+            const container = document.getElementById('dynamicModulesEditor'); container.innerHTML = '';
+            modules.forEach((mod, index) => {
+                const isFirst = index === 0; const isLast = index === modules.length - 1;
+                const modHtml = `
+                    <div class="space-y-3" id="editor_${mod.id}">
+                        <div class="flex justify-between items-center border-b border-[#E5E5E7] pb-1">
+                            <input type="text" value="${mod.title}" oninput="updateModTitle('${mod.id}', this.value)" class="text-xs font-bold text-[#1D1D1F] w-36 py-0" style="border:none !important;">
+                            <div class="flex items-center gap-3 text-[10px] text-[#86868B]">
+                                <button onclick="moveModule(${index}, -1)" ${isFirst ? 'class="opacity-20"' : 'class="hover:text-[#1D1D1F]"'}>▲</button>
+                                <button onclick="moveModule(${index}, 1)" ${isLast ? 'class="opacity-20"' : 'class="hover:text-[#1D1D1F]"'}>▼</button>
+                                <button onclick="deleteModule('${mod.id}')" class="hover:text-red-500">✕</button>
+                            </div>
+                        </div>
+                        <div class="pt-1"><textarea id="textarea_${mod.id}" oninput="updateModContent('${mod.id}', this.value)" rows="5" class="w-full text-xs text-[#1D1D1F] font-mono leading-relaxed bg-transparent"></textarea></div>
+                    </div>`;
+                container.insertAdjacentHTML('beforeend', modHtml); container.querySelector(`#textarea_${mod.id}`).value = mod.content;
+            });
+        }
+
+        function parseRichText(text) {
+            if (!text) return ''; let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            html = html.replace(/\b\d{4}[.\-/年]\d{1,2}.*?\b/g, '<span class="auto-date-highlight">$&</span>');
+            html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-[#1D1D1F]">$1</strong>');
+            html = html.replace(/【([\u4e00-\u9fa5]{4})】/g, '<span class="four-word-badge">【$1】</span>');
+            return html;
+        }
+
+        // 正文部分字重轻细（font-light），次要部分颜色中灰（text-[#86868B]）
+        function renderPreview() {
+            const container = document.getElementById('dynamicModulesPreview'); container.innerHTML = '';
+            modules.forEach(mod => {
+                if (!mod.content || mod.content.trim() === '') return;
+                const sectionDiv = document.createElement('div'); sectionDiv.className = 'mb-6 avoid-break';
+                sectionDiv.innerHTML = `<h2 class="section-title">${mod.title}</h2><div class="text-[12px] font-light leading-[1.8] text-[#86868B] section-content space-y-1"></div>`;
+                const contentDiv = sectionDiv.querySelector('.section-content');
+                mod.content.split('\n').forEach(line => {
+                    const p = document.createElement('div'); const t = line.trim();
+                    if (t === '') p.className = 'h-1';
+                    else if (t.includes('  ')) {
+                        p.className = 'flex justify-between items-center font-medium text-[#1D1D1F] mt-1.5 mb-0.5 text-[12px] avoid-break';
+                        const parts = t.split(/  +/); p.innerHTML = `<span>${parseRichText(parts[0])}</span><span>${parseRichText(parts[parts.length-1])}</span>`;
+                    } else if (t.startsWith('·') || t.startsWith('-')) {
+                        p.className = 'flex items-start pl-1 text-[#86868B] font-light text-justify';
+                        p.innerHTML = `<span class="shrink-0 mr-2 mt-[8px] w-1 h-1 bg-[#86868B] rounded-full"></span><span class="w-full">${parseRichText(t.substring(1).trim())}</span>`;
+                    } else { p.className = 'text-[#86868B] font-light text-justify pl-1'; p.innerHTML = parseRichText(t); }
+                    contentDiv.appendChild(p);
+                });
+                container.appendChild(sectionDiv);
+            });
+        }
+
+        function runCoTEngine() {
+            const ins = document.getElementById('aiInstruction').value.trim(); if (!ins) return;
+            const consoleEl = document.getElementById('aiConsole');
+            document.getElementById('terminalBlock').classList.remove('hidden'); consoleEl.innerHTML = `> [LOGIC] 分析断落结构中... 已将排版密度稀释 1.5 倍`;
+            setTimeout(() => {
+                document.getElementById('aiOutputBlock').classList.remove('hidden');
+                document.getElementById('aiResultText').value = `2013.09—2017.06   苏州大学  行政管理专业 / 本科\n· 【核心留存】：主修课GPA前10%，斩获国家级一等奖学金2次，高效攻坚高难度业务理论。`;
+            }, 300);
+        }
+
+        function applyAIPolishedText() {
+            const targetId = document.getElementById('aiTargetSelect').value; const polished = document.getElementById('aiResultText').value;
+            const mod = modules.find(m => m.id === targetId); if (mod && polished) { mod.content = polished; syncDOMFromState(); if(window.innerWidth < 1280) { switchMobileTab('preview'); } }
+        }
+
+        function updateModTitle(id, val) { const mod = modules.find(m => m.id === id); if (mod) { mod.title = val; renderPreview(); updateAITargetDropdown(); } }
+        function updateModContent(id, val) { const mod = modules.find(m => m.id === id); if (mod) { mod.content = val; renderPreview(); } }
+        function moveModule(index, direction) { const n = index + direction; if (n >= 0 && n < modules.length) { const t = modules[index]; modules[index] = modules[n]; modules[n] = t; renderEditor(); renderPreview(); } }
+        function deleteModule(id) { modules = modules.filter(m => m.id !== id); renderEditor(); renderPreview(); updateAITargetDropdown(); }
+        function addModule() { modules.push({ id: generateId(), title: '新自定义叙事板块', content: '' }); renderEditor(); renderPreview(); updateAITargetDropdown(); }
+        function updateAITargetDropdown() { const select = document.getElementById('aiTargetSelect'); if(!select) return; select.innerHTML = ''; modules.forEach(m => select.insertAdjacentHTML('beforeend', `<option value="${m.id}">${m.title}</option>`)); }
+        function handleAvatar(input) { if (input.files && input.files[0]) { const reader = new FileReader(); reader.onload = function(e) { document.getElementById('viewAvatar').src = e.target.result; document.getElementById('viewAvatarContainer').classList.remove('hidden'); }; reader.readAsDataURL(input.files[0]); } }
+        function exportToPDF() { window.print(); }
+
+        initHistoryStorage();
+        syncDOMFromState();
+        if(window.innerWidth < 1280) { switchMobileTab('editor'); }
+    </script>
+</body>
+</html>
